@@ -14,7 +14,7 @@ public final class LicenseConfig {
     private LicenseConfig() {}
 
     /** X.509 / SubjectPublicKeyInfo of the admin's P-256 public key, Base64 (no line breaks). */
-    public static final String PUBLIC_KEY_B64 = "";
+    public static final String PUBLIC_KEY_B64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEq3KA4DwMT+eLRL9QdAK+Hhv16bDdfYNq2wkygggJ91myYlT8pUWhbL2EJGqZiWYVSndQY0Gluy4oBB7fWvaw/Q==";
 
     /** What the admin signs is this prefix plus the device ID. Must match license-admin.html. */
     public static final String MESSAGE_PREFIX = "PARSWOW-LICENSE-V1|";
