@@ -96,3 +96,15 @@ docs/BATTLENET*.md
 PRIVATE_NOTES.md
 RELATED_PROJECTS.md
 BATTLE_NET_FLAKINESS_REVIEW.md
+
+# Pars-WoW private release signing keys
+*.jks
+*.keystore
+keystore.properties
+signing.env
+
+# Android build outputs
+app/build/
+out/
+.gradle/
+
