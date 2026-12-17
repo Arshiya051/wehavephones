@@ -6,7 +6,7 @@ android {
     defaultConfig {
         applicationId 'com.parswow'
         minSdkVersion 26
-        targetSdkVersion 28
+        targetSdkVersion 34
         versionCode 16
         versionName "0.0.16"
 
