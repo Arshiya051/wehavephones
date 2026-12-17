@@ -61,6 +61,12 @@ public class ParsWowActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (!com.parswow.mobile.license.LicenseActivity.ensureActivated(this)) return;
+        if (!com.parswow.mobile.payload.PayloadManager.isInstalled(this)) {
+            // slim APK: the Windows environment, Wine layer and drivers are downloaded first
+            startActivity(new Intent(this, com.parswow.mobile.payload.PayloadActivity.class));
+            finish();
+            return;
+        }
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         if (savedInstanceState != null) {
             initialPermissionsChecked = savedInstanceState.getBoolean("initialPermissionsChecked");
@@ -88,9 +94,28 @@ public class ParsWowActivity extends AppCompatActivity {
         }
         DeviceRulesStore.refreshAsync(getApplicationContext());
         IntegrityMonitor.start(getApplicationContext());
+        if (com.parswow.mobile.payload.PayloadManager.needed(this)) checkPayloadUpdate();
         if (!firstRunShowing) {
             if (!handleIntegrityIntent(getIntent())) routeAwayFromPlayIfBroken();
         }
+    }
+
+    /** Quietly asks whether newer game files are published; if so, the download screen takes over. */
+    private void checkPayloadUpdate() {
+        final Context appContext = getApplicationContext();
+        new Thread(() -> {
+            try {
+                if (!com.parswow.mobile.payload.PayloadManager.updateAvailable(appContext)) return;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Intent intent = new Intent(this, com.parswow.mobile.payload.PayloadActivity.class);
+                    intent.putExtra(com.parswow.mobile.payload.PayloadActivity.EXTRA_UPDATE, true);
+                    startActivity(intent);
+                    finish();
+                });
+            }
+            catch (Exception ignored) { /* offline or nothing published: carry on */ }
+        }, "parswow-payload-check").start();
     }
 
     /** Opened by the monitor after it closed the game: show Setup and tell the player why. */

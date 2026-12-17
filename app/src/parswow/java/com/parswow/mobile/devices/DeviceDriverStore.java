@@ -179,7 +179,7 @@ public final class DeviceDriverStore {
     }
 
     private static boolean assetExists(Context context, String asset) {
-        try (InputStream in = context.getAssets().open(asset)) {
+        try (InputStream in = com.parswow.core.AssetAccess.open(context, asset)) {
             return true;
         }
         catch (IOException e) {

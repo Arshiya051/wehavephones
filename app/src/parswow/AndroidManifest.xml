@@ -27,6 +27,12 @@
             </intent-filter>
         </activity>
 
+        <activity android:name="com.parswow.mobile.payload.PayloadActivity"
+            android:theme="@style/ParsWowTheme"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation|uiMode" />
+
         <activity android:name="com.parswow.mobile.ParsWowActivity"
             android:theme="@style/ParsWowTheme"
             android:exported="false"

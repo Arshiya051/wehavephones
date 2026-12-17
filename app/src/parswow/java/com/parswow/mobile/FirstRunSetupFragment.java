@@ -304,7 +304,7 @@ public class FirstRunSetupFragment extends Fragment {
             final int[] lastPercent = {-1};
             String error = !layer.asset.isEmpty()
                     ? WineLayerInstaller.installBundled(layer.name, layer.sha256, optDir, cacheDir,
-                    () -> activity.getAssets().open(layer.asset),
+                    () -> com.parswow.core.AssetAccess.open(activity, layer.asset),
                     (archive, destination) -> TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, archive, destination))
                     : WineLayerInstaller.install(layer.name, layer.url, layer.sha256, optDir, cacheDir,
                     (archive, destination) -> TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, archive, destination),

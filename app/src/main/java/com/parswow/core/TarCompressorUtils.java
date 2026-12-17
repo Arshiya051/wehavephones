@@ -100,7 +100,7 @@ public abstract class TarCompressorUtils {
 
     public static boolean extract(Type type, Context context, String assetFile, File destination, OnExtractFileListener onExtractFileListener) {
         try {
-            return extract(type, context.getAssets().open(assetFile), destination, onExtractFileListener);
+            return extract(type, AssetAccess.open(context, assetFile), destination, onExtractFileListener);
         }
         catch (IOException e) {
             android.util.Log.e("TarCompressorUtils", "Failed to open asset '" + assetFile + "': " + e);

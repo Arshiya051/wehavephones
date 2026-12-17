@@ -33,7 +33,7 @@ import java.util.concurrent.Executors;
 
 public abstract class FileUtils {
     public static byte[] read(Context context, String assetFile) {
-        try (InputStream inStream = context.getAssets().open(assetFile)) {
+        try (InputStream inStream = AssetAccess.open(context, assetFile)) {
             return StreamUtils.copyToByteArray(inStream);
         }
         catch (IOException e) {
@@ -184,7 +184,7 @@ public abstract class FileUtils {
         if (isDirectory(context, assetFile)) {
             if (!dstFile.isDirectory()) dstFile.mkdirs();
             try {
-                String[] filenames = context.getAssets().list(assetFile);
+                String[] filenames = AssetAccess.list(context, assetFile);
                 for (String filename : filenames) {
                     String relativePath = StringUtils.addEndSlash(assetFile)+filename;
                     if (isDirectory(context, relativePath)) {
@@ -199,7 +199,7 @@ public abstract class FileUtils {
             if (dstFile.isDirectory()) dstFile = new File(dstFile, FileUtils.getName(assetFile));
             File parent = dstFile.getParentFile();
             if (!parent.isDirectory()) parent.mkdirs();
-            try (InputStream inStream = context.getAssets().open(assetFile);
+            try (InputStream inStream = AssetAccess.open(context, assetFile);
                  BufferedOutputStream outStream = new BufferedOutputStream(new FileOutputStream(dstFile), StreamUtils.BUFFER_SIZE)) {
                 StreamUtils.copy(inStream, outStream);
             }
@@ -325,7 +325,7 @@ public abstract class FileUtils {
     }
 
     public static long getSize(Context context, String assetFile) {
-        try (InputStream inStream = context.getAssets().open(assetFile)) {
+        try (InputStream inStream = AssetAccess.open(context, assetFile)) {
             return inStream.available();
         }
         catch (IOException e) {
@@ -343,7 +343,7 @@ public abstract class FileUtils {
 
     public static boolean isDirectory(Context context, String assetFile) {
         try {
-            String[] files = context.getAssets().list(assetFile);
+            String[] files = AssetAccess.list(context, assetFile);
             return files != null && files.length > 0;
         }
         catch (IOException e) {

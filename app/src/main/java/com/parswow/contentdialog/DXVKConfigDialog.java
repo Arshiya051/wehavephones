@@ -60,7 +60,7 @@ public class DXVKConfigDialog extends ContentDialog {
     public static List<String> getBundledVersions(Context context) {
         List<String> versions = new ArrayList<>();
         try {
-            String[] entries = context.getAssets().list("dxwrapper");
+            String[] entries = com.parswow.core.AssetAccess.list(context, "dxwrapper");
             if (entries != null) {
                 for (String entry : entries) {
                     if (entry.startsWith("dxvk-") && entry.endsWith(".tzst")) {

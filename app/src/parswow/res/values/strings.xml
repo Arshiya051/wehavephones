@@ -702,4 +702,22 @@ World of Warcraft, Warcraft, Battle.net and Blizzard Entertainment are trademark
     <string name="parswow_integrity_msg_files">فایل‌های کلاینت ناقص است یا تغییر کرده است. کلاینت اصلی Pars-WoW را دوباره منتقل کنید. تا آن موقع بازی اجرا نمی‌شود.</string>
     <string name="parswow_integrity_msg_realm">ریلم‌لیست بازی با سرور Pars-WoW یکی نبود و بازی بسته شد. دکمه‌ی «اصلاح ریلم‌لیست و بررسی کلاینت» را بزنید تا درست شود.</string>
     <string name="parswow_integrity_msg_env">این نسخه‌ی برنامه معتبر نیست (دستکاری‌شده یا در حالت اشکال‌زدایی). برنامه‌ی اصلی را از ادمین سرور دریافت کنید.</string>
+
+    <!-- First-run / update download -->
+    <string name="payload_title_first">آماده‌سازی اولیه</string>
+    <string name="payload_title_update">بروزرسانی فایل‌های بازی</string>
+    <string name="payload_intro_first">برای اجرای بازی، فایل‌های محیط ویندوز و درایورها فقط یک بار دانلود می‌شوند. اینترنت را روشن نگه دارید و برنامه را نبندید.</string>
+    <string name="payload_intro_update">فایل‌های جدید بازی در حال دریافت است. لطفاً چند لحظه صبر کنید.</string>
+    <string name="payload_checking">در حال بررسی فایل‌های مورد نیاز…</string>
+    <string name="payload_progress">%1$s از %2$s مگابایت</string>
+    <string name="payload_retry">تلاش دوباره</string>
+    <string name="payload_skip">ادامه بدون بروزرسانی</string>
+    <string name="payload_download">دانلود</string>
+    <string name="payload_later">بعداً</string>
+    <string name="payload_mobile_data_title">استفاده از اینترنت همراه</string>
+    <string name="payload_mobile_data_message">حدود %1$s مگابایت باید دانلود شود و اینترنت شما همراه (دیتا) است. ادامه می‌دهید؟</string>
+    <string name="payload_no_space">فضای خالی گوشی کافی نیست. حدود %1$s مگابایت دیگر آزاد کنید و دوباره تلاش کنید.</string>
+    <string name="payload_offline">اینترنت متصل نیست. اتصال را بررسی کنید و «تلاش دوباره» را بزنید.</string>
+    <string name="payload_failed">دانلود کامل نشد. دوباره تلاش کنید؛ دانلود از همان‌جا ادامه می‌یابد.</string>
+    <string name="payload_bad_signature">فایل‌های دریافتی معتبر نیستند. برنامه را از ادمین سرور دوباره دریافت کنید.</string>
 </resources>
