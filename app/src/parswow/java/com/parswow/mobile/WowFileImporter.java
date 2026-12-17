@@ -166,13 +166,8 @@ public final class WowFileImporter {
         if (Files.isSymbolicLink(source.toPath()) || !new File(source, "Data").isDirectory()) {
             throw new ImportException(Problem.INVALID_SOURCE);
         }
-        String[] names = source.list();
-        if (names != null) {
-            for (String name : names) {
-                if (name.equalsIgnoreCase(PrivateClient.EXE_32) || name.equalsIgnoreCase(PrivateClient.EXE_64)) return;
-            }
-        }
-        throw new ImportException(Problem.INVALID_SOURCE);
+        // Pars-WoW.exe, Config.wtf and realmlist.wtf are not required: the app brings its own.
+        if (!PrivateClient.hasData(source)) throw new ImportException(Problem.INVALID_SOURCE);
     }
 
     private static void validateInstallation(File source) throws ImportException {

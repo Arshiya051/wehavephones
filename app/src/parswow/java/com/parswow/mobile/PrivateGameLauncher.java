@@ -135,6 +135,8 @@ public final class PrivateGameLauncher {
             return;
         }
 
+        ServerFiles.init(appContext);
+        ServerFiles.install(root, PrivateClient.detectLocale(root), true);
         String executable = PrivateClient.pickExecutable(root, ParsWowConfig.getClientArch(appContext));
         try {
             PrivateClient.prepare(root, PrivateClient.detectLocale(root), realmlist, account.account,

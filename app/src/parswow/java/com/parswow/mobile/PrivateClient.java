@@ -76,17 +76,28 @@ public final class PrivateClient {
         return findExe(root, EXE_PARS) != null;
     }
 
-    /** A usable client is the Pars-WoW one: its Data folder and Pars-WoW.exe. */
+    /** A game folder: a Data folder that holds the client's .MPQ archives. The exe is supplied by the app itself. */
+    public static boolean hasData(File root) {
+        File data = root != null ? child(root, "Data") : null;
+        String[] names = data != null && data.isDirectory() ? data.list() : null;
+        if (names == null) return false;
+        for (String name : names) if (name.toLowerCase(Locale.ROOT).endsWith(".mpq")) return true;
+        return false;
+    }
+
     public static boolean isInstalled(File root) {
-        if (root == null) return false;
-        File data = child(root, "Data");
-        return data != null && data.isDirectory() && hasPars(root);
+        return hasData(root);
     }
 
     public static boolean isInstalled(Context context) {
         ClientLocator.restore(context);
         Container container = ParsWowContainers.resolve(context);
-        return container != null && isInstalled(hostRoot(container, ServerConfig.get(context)));
+        if (container == null) return false;
+        File root = hostRoot(container, ServerConfig.get(context));
+        if (!hasData(root)) return false;
+        ServerFiles.init(context);
+        ServerFiles.install(root, detectLocale(root), false); // puts back missing exe / Config.wtf / realmlist.wtf
+        return true;
     }
 
     /**
@@ -140,7 +151,8 @@ public final class PrivateClient {
     public static void prepare(File root, String locale, String realmlist, String account,
             String gxApi, String screenSize) throws IOException {
         if (!realmlist.matches("[A-Za-z0-9.:_-]{1,253}")) throw new IOException("Invalid realmlist");
-        final String realmFile = "set realmlist " + realmlist + "\r\n";
+        final String realmFile = ServerFiles.realmlistText("set realmlist " + realmlist + "\r\n");
+        ServerFiles.install(root, locale, true);
         File data = child(root, "Data");
         File localeDir = data != null ? child(data, locale) : null;
         boolean wrote = false;

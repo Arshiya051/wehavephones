@@ -83,6 +83,10 @@ public final class ClientLocator {
             if (found != null) break;
         }
         current = found;
+        if (found != null) {
+            ServerFiles.init(context);
+            ServerFiles.install(found.hostDir, PrivateClient.detectLocale(found.hostDir), false);
+        }
         SharedPreferences.Editor editor = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
         if (found != null) editor.putString("host", found.hostDir.getAbsolutePath()).putString("guest", found.guestDir);
         else editor.clear();
@@ -133,7 +137,7 @@ public final class ClientLocator {
                 if (name.equalsIgnoreCase(EXE) && new File(dir, name).isFile()) hasExe = true;
                 else if (name.equalsIgnoreCase("Data") && new File(dir, name).isDirectory()) hasData = true;
             }
-            if (hasExe && hasData) return new Found(dir, guestPath(letter, rootPath, dir.getAbsolutePath()));
+            if (hasData && (hasExe || PrivateClient.hasData(dir))) return new Found(dir, guestPath(letter, rootPath, dir.getAbsolutePath()));
             if (depth >= MAX_DEPTH) continue;
             for (String name : names) {
                 if (skip(name)) continue;

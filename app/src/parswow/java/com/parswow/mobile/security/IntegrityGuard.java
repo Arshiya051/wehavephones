@@ -7,6 +7,8 @@ import com.parswow.mobile.ClientLocator;
 import com.parswow.mobile.ParsWowContainers;
 import com.parswow.mobile.PrivateClient;
 import com.parswow.mobile.ServerConfig;
+import com.parswow.mobile.ServerFiles;
+import com.parswow.XServerDisplayActivity;
 import com.parswow.mobile.license.LicenseManager;
 
 import java.io.File;
@@ -51,7 +53,15 @@ public final class IntegrityGuard {
         String env = AppIntegrity.problem(app);
         if (env != null) return new Result(Problem.ENVIRONMENT, env);
 
+        ServerFiles.init(app);
         File root = clientRoot(app);
+        if (root != null && PrivateClient.hasData(root)) {
+            // The exe, Config.wtf and realmlist.wtf come from the APK. While no game is running, put back anything
+            // missing or changed; during a game only missing files are restored and a changed one is reported.
+            XServerDisplayActivity game = XServerDisplayActivity.getActiveInstance();
+            boolean running = game != null && game.isSessionActive();
+            ServerFiles.install(root, PrivateClient.detectLocale(root), !running);
+        }
         if (root == null || !PrivateClient.isInstalled(root)) return new Result(Problem.CLIENT_MISSING, "no client");
         String files = clientFilesProblem(root);
         if (files != null) return new Result(Problem.CLIENT_FILES, files);
@@ -63,6 +73,7 @@ public final class IntegrityGuard {
     /** Rewrites every realmlist to the Pars-WoW server, then checks everything again. */
     public static Result repair(Context context) {
         Context app = context.getApplicationContext();
+        ServerFiles.init(app);
         File root = clientRoot(app);
         if (root != null && PrivateClient.isInstalled(root)) {
             try {
@@ -93,7 +104,8 @@ public final class IntegrityGuard {
                 if (file == null) return "missing " + required;
             }
         }
-        String wanted = ServerConfig.CLIENT_EXE_SHA256.replace(":", "").trim().toLowerCase(Locale.ROOT);
+        String packed = ServerFiles.exeSha256();   // the exe inside the APK wins over the manual setting
+        String wanted = (packed != null ? packed : ServerConfig.CLIENT_EXE_SHA256).replace(":", "").trim().toLowerCase(Locale.ROOT);
         if (!wanted.isEmpty()) {
             File exe = PrivateClient.child(root, PrivateClient.EXE_PARS);
             if (exe == null || !exe.isFile()) return "no exe";
@@ -154,18 +166,20 @@ public final class IntegrityGuard {
         return null;
     }
 
+    private static java.util.List<String> lines(String text) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        for (String raw : text.split("\\r?\\n")) {
+            String trimmed = raw.trim().toLowerCase(Locale.ROOT).replace("\"", "");
+            if (!trimmed.isEmpty()) out.add(trimmed);
+        }
+        return out;
+    }
+
     private static boolean realmlistFileOk(File file) {
         try {
             String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-            Pattern line = Pattern.compile("(?i)set\\s+realmlist\\s+\"?" + Pattern.quote(ServerConfig.REALMLIST) + "\"?");
-            int lines = 0;
-            for (String raw : text.split("\\r?\\n")) {
-                String trimmed = raw.trim();
-                if (trimmed.isEmpty()) continue;
-                if (!line.matcher(trimmed).matches()) return false;
-                lines++;
-            }
-            return lines > 0;
+            String expected = ServerFiles.realmlistText("set realmlist " + ServerConfig.REALMLIST);
+            return lines(text).equals(lines(expected)) && !lines(text).isEmpty();
         }
         catch (IOException e) {
             return false;
