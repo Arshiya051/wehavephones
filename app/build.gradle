@@ -12,7 +12,6 @@ android {
         versionName "0.0.16"
 
         ndk {
-            // Ludashi/vanilla-aligned native stack (adrenotools, etc.) is arm64-only.
             abiFilters 'arm64-v8a'
         }
 
@@ -26,7 +25,6 @@ android {
 
     buildTypes {
         debug {
-            // A separate app (com.parswow.dev, "ParsWow Dev") that installs next to a release build.
             applicationIdSuffix '.dev'
             versionNameSuffix '-dev'
             minifyEnabled false
@@ -42,7 +40,6 @@ android {
     productFlavors {
         parswow {
             dimension 'vendor'
-            // Its own application ID, so it installs alongside upstream Winlator builds.
             applicationId 'com.parswow'
         }
     }
@@ -71,36 +68,98 @@ dependencies {
     implementation 'org.apache.commons:commons-compress:1.20'
 }
 
-// Package the canonical notices without maintaining a second copy in assets.
+// Package the canonical notices
 def parswowNoticesDir = layout.buildDirectory.dir('generated/parswow-notices')
 def licenseTexts = fileTree('../docs/licenses') { include '*.txt' }
+
 def generateParsWowNotices = tasks.register('generateParsWowNotices') {
-    inputs.files(rootProject.file('LICENSE'), rootProject.file('THIRD_PARTY_NOTICES.md'), licenseTexts)
+    inputs.files(rootProject.file('LICENSE'),
+            rootProject.file('THIRD_PARTY_NOTICES.md'), licenseTexts)
+
     outputs.dir(parswowNoticesDir)
+
     doLast {
         def target = new File(parswowNoticesDir.get().asFile, 'legal/NOTICES.txt')
         target.parentFile.mkdirs()
-        def sources = [rootProject.file('THIRD_PARTY_NOTICES.md'), rootProject.file('LICENSE')]
+
+        def sources = [
+                rootProject.file('THIRD_PARTY_NOTICES.md'),
+                rootProject.file('LICENSE')
+        ]
+
         sources.addAll(licenseTexts.files.sort { it.name })
-        target.setText(sources.collect { "===== ${it.name} =====\n\n${it.getText('UTF-8')}" }.join('\n\n'), 'UTF-8')
+
+        target.setText(
+                sources.collect {
+                    "===== ${it.name} =====\n\n${it.getText('UTF-8')}"
+                }.join('\n\n'),
+                'UTF-8'
+        )
     }
 }
-android.sourceSets.parswow.assets.srcDir(parswowNoticesDir)
 
-// Keep inherited runtime assets in the tools flavor; ParsWow ships its pinned GE layer.
-def parswowSharedAssetsDir = layout.buildDirectory.dir('generated/parswow-shared-assets')
-def prepareParsWowSharedAssets = tasks.register('prepareParsWowSharedAssets', Sync) {
+// Slim APK: large archives are downloaded after installation.
+// Use -PparswowFullApk=true for a full offline APK.
+def slimApk = !project.hasProperty('parswowFullApk')
+
+def payloadArchives = [
+        '**/*.tzst',
+        '**/*.txz',
+        '**/*.xz',
+        '**/*.wcp',
+        '**/*.zst'
+]
+
+def parswowSharedAssetsDir =
+        layout.buildDirectory.dir('generated/parswow-shared-assets')
+
+def prepareParsWowSharedAssets = tasks.register(
+        'prepareParsWowSharedAssets', Sync
+) {
     from('src/main/assets') {
-        exclude 'proton-*.txz', 'proton-*_container_pattern.tzst', 'preinstall/proton-*.wcp.xz'
+        exclude 'proton-*.txz'
+        exclude 'proton-*_container_pattern.tzst'
+        exclude 'preinstall/proton-*.wcp.xz'
+
+        if (slimApk) {
+            exclude payloadArchives
+        }
     }
+
     into(parswowSharedAssetsDir)
 }
-android.sourceSets.main.assets.setSrcDirs([])
-android.sourceSets.parswow.assets.srcDir(parswowSharedAssetsDir)
-tasks.matching { it.name == 'preParswowDebugBuild' || it.name == 'preParswowReleaseBuild' }.configureEach {
-    dependsOn(generateParsWowNotices)
-    dependsOn(prepareParsWowSharedAssets)
+
+def parswowOwnAssetsDir =
+        layout.buildDirectory.dir('generated/parswow-own-assets')
+
+def prepareParsWowOwnAssets = tasks.register(
+        'prepareParsWowOwnAssets', Sync
+) {
+    from('src/parswow/assets') {
+        if (slimApk) {
+            exclude payloadArchives
+        }
+    }
+
+    into(parswowOwnAssetsDir)
 }
 
-// Server icon: icon/icon.png becomes the launcher icon
+android.sourceSets.main.assets.setSrcDirs([])
+
+android.sourceSets.parswow.assets.setSrcDirs([
+        parswowSharedAssetsDir,
+        parswowOwnAssetsDir,
+        parswowNoticesDir
+])
+
+tasks.matching {
+    it.name == 'preParswowDebugBuild' ||
+    it.name == 'preParswowReleaseBuild'
+}.configureEach {
+    dependsOn(generateParsWowNotices)
+    dependsOn(prepareParsWowSharedAssets)
+    dependsOn(prepareParsWowOwnAssets)
+}
+
+// Server icon
 apply from: "$rootDir/icon/icon.gradle"
