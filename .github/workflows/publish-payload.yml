@@ -1,0 +1,46 @@
+name: Publish payload (big game files)
+
+# Packs the big archives that the slim APK leaves out, signs the list and uploads everything to the
+# GitHub release "payload". Players' apps download from there after installation.
+# Run it by hand (Actions > Publish payload > Run workflow) whenever those files change.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl tar python3 python3-pip xz-utils zstd
+          pip install --break-system-packages cryptography
+
+      - name: Fetch the big archives
+        run: |
+          bash scripts/fetch-large-assets.sh
+          python3 scripts/fetch-parswow-wine.py
+
+      - name: Build and sign the payload
+        env:
+          PAYLOAD_SIGNING_KEY: ${{ secrets.PAYLOAD_SIGNING_KEY }}
+          PAYLOAD_VERSION: ${{ github.run_number }}
+        run: python3 scripts/make-payload.py payload-out
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view payload >/dev/null 2>&1 || gh release create payload --title "Pars-WoW payload" --notes "Game files downloaded by the app. Do not delete." --latest=false
+          cd payload-out
+          # files first, the signed list last, so the list never points at a missing file
+          for f in $(ls | grep -v '^payload\.\(json\|sig\)$'); do gh release upload payload "$f" --clobber; done
+          gh release upload payload payload.json payload.sig --clobber
