@@ -6,9 +6,11 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
+import android.content.pm.ServiceInfo;
 import android.content.Intent;
 import android.net.wifi.WifiManager;
 import android.os.IBinder;
+import android.os.Build;
 import android.os.PowerManager;
 import android.util.Log;
 
@@ -74,7 +76,17 @@ public class SessionKeepAliveService extends Service {
                 .setShowWhen(false);
         PendingIntent contentIntent = intent != null ? intent.getParcelableExtra(EXTRA_CONTENT_INTENT) : null;
         if (contentIntent != null) builder.setContentIntent(contentIntent);
-        startForeground(NOTIFICATION_ID, builder.build());
+        // Android 14+ requires every foreground service to declare and pass
+        // its type. This service keeps the active game session alive; it is not
+        // a data-sync job or media playback service.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, builder.build(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        }
+        else {
+            startForeground(NOTIFICATION_ID, builder.build());
+        }
+        Log.i(TAG, "Keep-alive foreground service started with specialUse type");
         acquireLocks();
         return START_NOT_STICKY;
     }
