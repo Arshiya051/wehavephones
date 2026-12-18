@@ -1077,7 +1077,7 @@ import java.util.concurrent.atomic.AtomicInteger;
             if (lower.contains("err:") || lower.contains("failed") || lower.contains("error")
                     || lower.contains("exception") || lower.contains("fatal")
                     || lower.contains("not found") || lower.contains("cannot open")) {
-                String safe = line.replaceAll("(?i)(password|token|authorization)=\\\\S+", "$1=<redacted>");
+                String safe = line.replaceAll("(?i)(password|token|authorization)=\\S+", "$1=<redacted>");
                 safe = safe.length() > 700 ? safe.substring(0, 700) : safe;
                 ParsWowDiagnostics.record(this, "Wine/guest diagnostic: " + safe);
             }
