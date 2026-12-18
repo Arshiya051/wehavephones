@@ -224,7 +224,7 @@ public class ParsWowActivity extends AppCompatActivity {
 
         // Android 11+ grants all-files access through a special Settings screen,
         // not through onRequestPermissionsResult().
-        if (storagePermissionPending && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (storagePermissionPending && usesAllFilesAccess()) {
             storagePermissionPending = false;
 
             if (hasStoragePermissions()) {
@@ -420,8 +420,13 @@ public class ParsWowActivity extends AppCompatActivity {
         }
     }
 
+    /** All-files access is only available to apps targeting Android 11/API 30 or newer. */
+    private boolean usesAllFilesAccess() {
+        return getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.R;
+    }
+
     private boolean hasStoragePermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (usesAllFilesAccess()) {
             return Environment.isExternalStorageManager();
         }
 
@@ -452,7 +457,7 @@ public class ParsWowActivity extends AppCompatActivity {
 
         storagePermissionPending = true;
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (usesAllFilesAccess()) {
             try {
                 Intent intent = new Intent(
                         Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
