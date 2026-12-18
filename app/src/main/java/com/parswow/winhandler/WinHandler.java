@@ -6,6 +6,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 import com.parswow.SessionInputExtras;
+import com.parswow.mobile.ParsWowDiagnostics;
 import com.parswow.XServerDisplayActivity;
 import com.parswow.core.StringUtils;
 import com.parswow.inputcontrols.ControlsProfile;
@@ -282,6 +283,7 @@ public class WinHandler {
     }
 
     public void stop() {
+        ParsWowDiagnostics.record(activity, "WinHandler.stop called; initReceived=" + initReceived);
         running = false;
 
         if (socket != null) {
@@ -441,6 +443,7 @@ public class WinHandler {
     }
 
     public void start() {
+        ParsWowDiagnostics.record(activity, "WinHandler.start invoked; serverPort=" + SERVER_PORT);
         initReceived = false;
         liteReady = false;
         try {
@@ -453,6 +456,7 @@ public class WinHandler {
             catch (UnknownHostException ex) {}
         }
 
+        ParsWowDiagnostics.record(activity, "WinHandler host address resolved: " + String.valueOf(localhost));
         running = true;
         startSendThread();
         Executors.newSingleThreadExecutor().execute(() -> {
@@ -460,6 +464,8 @@ public class WinHandler {
                 socket = new DatagramSocket(null);
                 socket.setReuseAddress(true);
                 socket.bind(new InetSocketAddress((InetAddress)null, SERVER_PORT));
+                ParsWowDiagnostics.record(activity, "WinHandler UDP socket bound on port " + SERVER_PORT);
+                boolean initLogged = false;
 
                 while (running) {
                     receivePacket.setLength(receiveData.array().length);
@@ -470,6 +476,10 @@ public class WinHandler {
                         receiveData.rewind();
                         receiveData.limit(packetLen);
                         byte requestCode = receiveData.get();
+                        if (requestCode == RequestCodes.INIT && !initLogged) {
+                            initLogged = true;
+                            ParsWowDiagnostics.record(activity, "WinHandler received guest INIT handshake from port " + receivePacket.getPort());
+                        }
                         if (requestCode == OPEN_URL) {
                             // The socket listens on every interface; only the container may open links.
                             InetAddress sender = receivePacket.getAddress();
@@ -485,7 +495,12 @@ public class WinHandler {
                     }
                 }
             }
-            catch (IOException e) {}
+            catch (IOException e) {
+                if (running) {
+                    ParsWowDiagnostics.record(activity, "WinHandler UDP server failed", e);
+                    Log.e(TAG, "WinHandler UDP server failed", e);
+                }
+            }
         });
     }
 
