@@ -43,7 +43,7 @@ public class PrivateHomeFragment extends Fragment {
     private boolean registering;
     private EditText userField, passwordField;
     private CheckBox rememberBox;
-    private Button loginButton, scanButton;
+    private Button loginButton, scanButton, diagnosticsButton;
     private TextView serverName, signedIn, clientStatus, loginError, stageStatus, archName, playLabel;
     private DriverPicker driverPicker;
     private ListPopupWindow archPopup;
@@ -103,6 +103,7 @@ public class PrivateHomeFragment extends Fragment {
         rememberBox = view.findViewById(R.id.CBRememberPassword);
         loginButton = view.findViewById(R.id.BTSiteLogin);
         scanButton = view.findViewById(R.id.BTScanClient);
+        diagnosticsButton = view.findViewById(R.id.BTExportDiagnostics);
         serverName = view.findViewById(R.id.TVServerName);
         signedIn = view.findViewById(R.id.TVSignedIn);
         clientStatus = view.findViewById(R.id.TVClientStatus);
@@ -141,6 +142,7 @@ public class PrivateHomeFragment extends Fragment {
         });
         archSwitch.setOnClickListener(v -> showArchChoices());
         scanButton.setOnClickListener(v -> scanClient());
+        diagnosticsButton.setOnClickListener(v -> activity.exportDiagnostics());
         playButton.setOnClickListener(v -> play());
     }
 
