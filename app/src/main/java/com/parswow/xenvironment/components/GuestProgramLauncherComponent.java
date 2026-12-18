@@ -15,6 +15,7 @@ import com.parswow.core.Callback;
 import com.parswow.core.DefaultVersion;
 import com.parswow.core.EnvVars;
 import com.parswow.core.ProcessHelper;
+import com.parswow.mobile.ParsWowDiagnostics;
 import com.parswow.core.SessionLogs;
 import com.parswow.core.TarCompressorUtils;
 import com.parswow.fexcore.FEXCorePreset;
@@ -101,9 +102,17 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     @Override
     public void start() {
         synchronized (lock) {
+            ParsWowDiagnostics.record(environment.getContext(), "GuestProgramLauncherComponent.start entered");
             stop();
+            ParsWowDiagnostics.record(environment.getContext(), "Extracting FEXCore files; version=" + fexcoreVersion
+                    + "; preset=" + fexcorePreset);
             extractFexcoreFiles();
+            ParsWowDiagnostics.record(environment.getContext(), "FEXCore extraction returned; launching guest desktop");
             pid = execGuestProgram();
+            ParsWowDiagnostics.record(environment.getContext(), "Guest desktop process launch returned pid=" + pid);
+            if (pid == -1) {
+                ParsWowDiagnostics.record(environment.getContext(), "Guest desktop process could not be started (pid=-1)");
+            }
         }
     }
 
@@ -220,6 +229,8 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         String winePath = imageFs.getWinePath();
         String rootPath = rootDir.getPath();
         boolean isArm64ecWine = this.arm64ecWine || (winePath != null && winePath.contains("arm64ec"));
+        ParsWowDiagnostics.record(context, "Guest launcher backend selected; arm64ec=" + isArm64ecWine
+                + "; winePath=" + String.valueOf(winePath) + "; wow64Mode=" + wow64Mode);
         String winePathResolved = winePath != null ? winePath : "";
         if (isArm64ecWine) {
             if (!winePathResolved.isEmpty() && !winePathResolved.startsWith("/")) {
@@ -463,6 +474,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             };
 
             final Callback<Integer> finalTermination = (status) -> {
+                ParsWowDiagnostics.record(context, "Arm64EC guest desktop process terminated; status=" + status);
                 synchronized (lock) {
                     pid = -1;
                 }
@@ -471,7 +483,8 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                 if (terminationCallback != null) terminationCallback.call(status);
             };
 
-            return ProcessHelper.exec(command, envp, rootDir, (status) -> {
+            ParsWowDiagnostics.record(context, "Starting Arm64EC Wine desktop bootstrap; executable=" + wineBinPath);
+            int startedPid = ProcessHelper.exec(command, envp, rootDir, (status) -> {
                 // Normal program launch path: one process is the session.
                 if (!keepAliveUntilWineserver || status != 0) {
                     finalTermination.call(status);
@@ -511,6 +524,8 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                     finalTermination.call(0);
                 }
             });
+            ParsWowDiagnostics.record(context, "Arm64EC Wine desktop bootstrap exec returned pid=" + startedPid);
+            return startedPid;
         }
 
         String command = nativeLibraryDir+"/libproot.so";
@@ -564,13 +579,18 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         lastWineBinPath = wineBinPath;
         lastArm64ecWine = false;
 
-        return ProcessHelper.exec(command, envp, rootDir, (status) -> {
+        ParsWowDiagnostics.record(context, "Starting PRoot Wine desktop; executable=" + wineBinPath
+                + "; rootfs=" + rootDir.getAbsolutePath());
+        int startedPid = ProcessHelper.exec(command, envp, rootDir, (status) -> {
+            ParsWowDiagnostics.record(context, "PRoot Wine desktop process terminated; status=" + status);
             synchronized (lock) {
                 pid = -1;
             }
             Log.i(TAG, "Guest process terminated with status: " + status);
             if (terminationCallback != null) terminationCallback.call(status);
         });
+        ParsWowDiagnostics.record(context, "PRoot Wine desktop exec returned pid=" + startedPid);
+        return startedPid;
     }
 
     private void extractFexcoreFiles() {
