@@ -296,7 +296,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         StringBuilder report = new StringBuilder();
         try {
             android.system.StructStat stat = Os.stat(executable.getAbsolutePath());
-            report.append(" fileMode=").append(Integer.toOctalString(stat.st_mode & 0o7777))
+            report.append(" fileMode=").append(Integer.toOctalString(stat.st_mode & 4095))
                     .append(" fileUid=").append(stat.st_uid)
                     .append(" fileGid=").append(stat.st_gid);
         }
