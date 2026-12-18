@@ -1,6 +1,9 @@
 package com.parswow.core;
 
 import android.os.Process;
+import android.util.Log;
+
+import com.parswow.mobile.ParsWowDiagnostics;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -51,7 +54,18 @@ public abstract class ProcessHelper {
 
             if (terminationCallback != null) createWaitForThread(process, terminationCallback);
         }
-        catch (Exception e) {}
+        catch (Exception e) {
+            String executable = "unknown";
+            try {
+                String[] argv = splitCommand(command);
+                if (argv.length > 0) executable = argv[0];
+            }
+            catch (Throwable ignored) { }
+            Log.e("ProcessHelper", "Could not start process executable=" + executable
+                    + "; workingDir=" + (workingDir != null ? workingDir.getAbsolutePath() : "null"), e);
+            ParsWowDiagnostics.record(null, "ProcessHelper failed to start executable=" + executable
+                    + "; workingDir=" + (workingDir != null ? workingDir.getAbsolutePath() : "null"), e);
+        }
         return pid;
     }
 
