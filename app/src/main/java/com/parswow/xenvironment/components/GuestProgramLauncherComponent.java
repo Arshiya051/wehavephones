@@ -29,6 +29,9 @@ import com.parswow.xenvironment.ImageFs;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
+import java.io.FileInputStream;
+import java.io.BufferedReader;
+import java.io.FileReader;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.util.HashSet;
@@ -183,7 +186,59 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                 + "; canRead=" + executable.canRead()
                 + "; canExecute=" + executable.canExecute()
                 + "; chmodErrors=" + (chmodError.isEmpty() ? "none" : chmodError));
+        ParsWowDiagnostics.record(context, "Wine launch path inspection:" + inspectWineLaunchPath(executable));
         return ready;
+    }
+
+    private String inspectWineLaunchPath(File executable) {
+        StringBuilder report = new StringBuilder();
+        File current = executable;
+        while (current != null) {
+            report.append(" [").append(current.getAbsolutePath())
+                    .append(" exists=").append(current.exists())
+                    .append(" dir=").append(current.isDirectory())
+                    .append(" read=").append(current.canRead())
+                    .append(" exec=").append(current.canExecute()).append("]");
+            current = current.getParentFile();
+        }
+
+        try (FileInputStream input = new FileInputStream(executable)) {
+            byte[] header = new byte[96];
+            int count = input.read(header);
+            StringBuilder hex = new StringBuilder();
+            StringBuilder ascii = new StringBuilder();
+            for (int i = 0; i < count; i++) {
+                if (i > 0) hex.append(' ');
+                hex.append(String.format(java.util.Locale.US, "%02x", header[i] & 0xff));
+                int value = header[i] & 0xff;
+                ascii.append(value >= 32 && value <= 126 ? (char)value : '.');
+            }
+            report.append(" headerHex=").append(hex).append(" headerText=").append(ascii);
+        }
+        catch (Exception e) {
+            report.append(" headerReadError=").append(e);
+        }
+
+        String bestMount = "";
+        String bestOptions = "";
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/mountinfo"))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String[] fields = line.split(" ");
+                if (fields.length < 6) continue;
+                String mountPoint = fields[4].replace("\\040", " ");
+                if (executable.getAbsolutePath().startsWith(mountPoint)
+                        && mountPoint.length() > bestMount.length()) {
+                    bestMount = mountPoint;
+                    bestOptions = fields[5];
+                }
+            }
+        }
+        catch (Exception e) {
+            report.append(" mountInfoError=").append(e);
+        }
+        report.append(" mountPoint=").append(bestMount).append(" mountOptions=").append(bestOptions);
+        return report.toString();
     }
 
     private String resolveWineserverPathLocked() {
