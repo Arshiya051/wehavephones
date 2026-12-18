@@ -328,6 +328,11 @@
                 android:layout_marginTop="10dp"
                 android:text="@string/parswow_pg_scan_client"
                 android:visibility="gone" />
+            <Button
+                android:id="@+id/BTExportDiagnostics"
+                style="@style/ParsWowButtonOutline"
+                android:layout_marginTop="8dp"
+                android:text="@string/parswow_diag_export" />
         </LinearLayout>
 
         <TextView
