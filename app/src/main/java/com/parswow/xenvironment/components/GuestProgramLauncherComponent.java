@@ -238,6 +238,86 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             report.append(" mountInfoError=").append(e);
         }
         report.append(" mountPoint=").append(bestMount).append(" mountOptions=").append(bestOptions);
+        report.append(inspectElfInterpreter(executable));
+        report.append(inspectExecutableSecurity(executable));
+        return report.toString();
+    }
+
+    /**
+     * The kernel resolves PT_INTERP in the Android host namespace, not inside
+     * imagefs. Record the ELF interpreter so EACCES/ENOENT can be distinguished
+     * from ordinary Unix mode-bit problems.
+     */
+    private String inspectElfInterpreter(File executable) {
+        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(executable, "r")) {
+            byte[] header = new byte[64];
+            file.readFully(header);
+            if (header[0] != 0x7f || header[1] != 'E' || header[2] != 'L' || header[3] != 'F') {
+                return " elfInterpreter=not-elf";
+            }
+            if (header[4] != 2 || header[5] != 1) {
+                return " elfInterpreter=unsupported-class-or-endian";
+            }
+            java.nio.ByteBuffer elf = java.nio.ByteBuffer.wrap(header)
+                    .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            long phoff = elf.getLong(32);
+            int phentsize = elf.getShort(54) & 0xffff;
+            int phnum = elf.getShort(56) & 0xffff;
+            for (int i = 0; i < phnum; i++) {
+                long position = phoff + ((long) i * phentsize);
+                file.seek(position);
+                byte[] programHeader = new byte[Math.max(phentsize, 56)];
+                file.readFully(programHeader, 0, phentsize);
+                java.nio.ByteBuffer ph = java.nio.ByteBuffer.wrap(programHeader)
+                        .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                if (ph.getInt(0) != 3) continue; // PT_INTERP
+                long offset = ph.getLong(8);
+                long size = ph.getLong(32);
+                if (size <= 0 || size > 4096) return " elfInterpreter=invalid-size-" + size;
+                byte[] value = new byte[(int) size];
+                file.seek(offset);
+                file.readFully(value);
+                int length = 0;
+                while (length < value.length && value[length] != 0) length++;
+                String interpreter = new String(value, 0, length, java.nio.charset.StandardCharsets.UTF_8);
+                File hostInterpreter = new File(interpreter);
+                return " elfInterpreter=" + interpreter
+                        + " hostInterpreterExists=" + hostInterpreter.exists()
+                        + " hostInterpreterExecutable=" + hostInterpreter.canExecute();
+            }
+            return " elfInterpreter=none";
+        }
+        catch (Exception e) {
+            return " elfInterpreterReadError=" + e;
+        }
+    }
+
+    private String inspectExecutableSecurity(File executable) {
+        StringBuilder report = new StringBuilder();
+        try {
+            android.system.StructStat stat = Os.stat(executable.getAbsolutePath());
+            report.append(" fileMode=").append(Integer.toOctalString(stat.st_mode & 0o7777))
+                    .append(" fileUid=").append(stat.st_uid)
+                    .append(" fileGid=").append(stat.st_gid);
+        }
+        catch (Exception e) {
+            report.append(" fileStatError=").append(e);
+        }
+        try {
+            byte[] label = Os.getxattr(executable.getAbsolutePath(), "security.selinux");
+            report.append(" fileSelinux=").append(
+                    new String(label, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        catch (Exception e) {
+            report.append(" fileSelinuxReadError=").append(e.getClass().getSimpleName())
+                    .append(":").append(e.getMessage());
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/attr/current"))) {
+            report.append(" processSelinux=").append(reader.readLine());
+        }
+        catch (Exception e) {
+            report.append(" processSelinuxReadError=").append(e.getClass().getSimpleName());
+        }
         return report.toString();
     }
 
