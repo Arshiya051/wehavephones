@@ -7,6 +7,8 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.os.Build;
 import android.os.Process;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.util.Log;
 
 import androidx.preference.PreferenceManager;
@@ -140,6 +142,48 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         lastEnvp = null;
         lastWineBinPath = null;
         lastArm64ecWine = false;
+    }
+
+    /**
+     * Proton layers are extracted from tar archives. Some Android/filesystem
+     * combinations do not preserve or accept the executable mode, so verify
+     * the actual Wine entry point immediately before ProcessBuilder starts it.
+     */
+    private boolean prepareArm64ecExecutable(Context context, File executable, File binDir) {
+        if (!binDir.isDirectory() || !executable.isFile()) {
+            ParsWowDiagnostics.record(context, "Wine executable validation failed; binDir="
+                    + binDir.getAbsolutePath() + " exists=" + binDir.isDirectory()
+                    + "; executable=" + executable.getAbsolutePath()
+                    + " exists=" + executable.isFile());
+            return false;
+        }
+
+        String chmodError = "";
+        try {
+            Os.chmod(binDir.getAbsolutePath(), 0755);
+        }
+        catch (ErrnoException | SecurityException e) {
+            chmodError += " binDir chmod: " + e;
+        }
+        try {
+            Os.chmod(executable.getAbsolutePath(), 0755);
+        }
+        catch (ErrnoException | SecurityException e) {
+            chmodError += " wine chmod: " + e;
+        }
+
+        // Also use java.io as a fallback and verify the resulting access flags.
+        if (!binDir.canExecute()) binDir.setExecutable(true, false);
+        if (!executable.canExecute()) executable.setExecutable(true, false);
+
+        boolean ready = binDir.canExecute() && executable.canRead() && executable.canExecute();
+        ParsWowDiagnostics.record(context, "Wine executable permissions; path="
+                + executable.getAbsolutePath() + "; size=" + executable.length()
+                + "; binDirCanExecute=" + binDir.canExecute()
+                + "; canRead=" + executable.canRead()
+                + "; canExecute=" + executable.canExecute()
+                + "; chmodErrors=" + (chmodError.isEmpty() ? "none" : chmodError));
+        return ready;
     }
 
     private String resolveWineserverPathLocked() {
@@ -371,6 +415,16 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         boolean bindSHM = envVars.get("WINEESYNC").equals("1");
 
         if (isArm64ecWine) {
+            File wineBinDir = new File(wineBinPath);
+            File wineExecutable = new File(wineBinDir, "wine");
+            if (!prepareArm64ecExecutable(context, wineExecutable, wineBinDir)) {
+                ParsWowDiagnostics.record(context, "Wine launch stopped before ProcessBuilder: executable permissions are not usable");
+                return -1;
+            }
+            File wineserverExecutable = new File(wineBinDir, "wineserver");
+            if (wineserverExecutable.isFile()) {
+                prepareArm64ecExecutable(context, wineserverExecutable, wineBinDir);
+            }
             String command = wineBinPath + "/" + guestExecutable;
             // For the desktop session startup we launch Wine's shell and then keep the Android
             // activity alive until the Wine server exits. On arm64ec builds our shell bootstrap
