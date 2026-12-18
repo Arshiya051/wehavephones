@@ -45,6 +45,7 @@ import com.parswow.contentdialog.DXVKConfigDialog;
 import com.parswow.contentdialog.DebugDialog;
 import com.parswow.contents.AdrenotoolsManager;
 import com.parswow.core.AppUtils;
+import com.parswow.core.Callback;
 import com.parswow.core.VulkanCompatLayer;
 import com.parswow.core.DefaultVersion;
 import com.parswow.core.EnvVars;
@@ -112,6 +113,7 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
     public class XServerDisplayActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
         private static final String TAG_GUEST_DEBUG = "GuestDebug";
@@ -188,6 +190,8 @@ import java.util.concurrent.Executors;
     private short taskAffinityMaskWoW64 = 0;
     private int frameRatingWindowId = -1;
     private SessionLogWriter sessionLogWriter;
+    private Callback<String> guestDiagnosticsCallback;
+    private final AtomicInteger guestDiagnosticLineCount = new AtomicInteger();
     private volatile boolean shutdownCompleted = false;
     private volatile boolean externalShutdownRequested = false;
     private boolean restartRequested = false;
@@ -665,6 +669,10 @@ import java.util.concurrent.Executors;
         // Stop Android 12+ from moving the closing session into a small window.
         updatePictureInPictureParams();
         SessionLaunchExtras.onSessionEnded(this);
+        if (guestDiagnosticsCallback != null) {
+            ProcessHelper.removeDebugCallback(guestDiagnosticsCallback);
+            guestDiagnosticsCallback = null;
+        }
         stopSessionLogging();
         stopGuestProgramFirst();
         winHandler.stop();
@@ -1063,6 +1071,18 @@ import java.util.concurrent.Executors;
         wineRequestHandler.start();
         ParsWowDiagnostics.record(this, "Queueing winhandler-lite startup request");
         queueWinHandlerLiteStart();
+        guestDiagnosticsCallback = line -> {
+            if (line == null || guestDiagnosticLineCount.incrementAndGet() > 120) return;
+            String lower = line.toLowerCase(Locale.ROOT);
+            if (lower.contains("err:") || lower.contains("failed") || lower.contains("error")
+                    || lower.contains("exception") || lower.contains("fatal")
+                    || lower.contains("not found") || lower.contains("cannot open")) {
+                String safe = line.replaceAll("(?i)(password|token|authorization)=\\\\S+", "$1=<redacted>");
+                safe = safe.length() > 700 ? safe.substring(0, 700) : safe;
+                ParsWowDiagnostics.record(this, "Wine/guest diagnostic: " + safe);
+            }
+        };
+        ProcessHelper.addDebugCallback(guestDiagnosticsCallback);
         ParsWowDiagnostics.record(this, "Starting XEnvironment components; count=" + (environment != null ? environmentCount() : -1));
         environment.startEnvironmentComponents();
         ParsWowDiagnostics.record(this, "XEnvironment components start returned; winHandlerReady=" + winHandler.isReady());
