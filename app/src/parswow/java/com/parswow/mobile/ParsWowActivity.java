@@ -4,6 +4,10 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.Settings;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -212,6 +216,27 @@ public class ParsWowActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+
+        // Android 11+ grants all-files access through a special Settings screen,
+        // not through onRequestPermissionsResult().
+        if (storagePermissionPending && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            storagePermissionPending = false;
+
+            if (hasStoragePermissions()) {
+                Runnable action = afterStoragePermission;
+                afterStoragePermission = null;
+                if (action != null) action.run();
+            } else {
+                Toast.makeText(
+                        this,
+                        R.string.parswow_permission_required,
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+
+            prepareNotificationPermission();
+        }
+
         appUpdateUi.onResume();
         if (!firstRunShowing) routeAwayFromPlayIfBroken();
         handler.postDelayed(reapLeftovers, LEFTOVER_REAP_DELAY_MS);
@@ -352,8 +377,16 @@ public class ParsWowActivity extends AppCompatActivity {
     }
 
     private boolean hasStoragePermissions() {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-                && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return Environment.isExternalStorageManager();
+        }
+
+        return ContextCompat.checkSelfPermission(
+                this, Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(
+                this, Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Continue the requested setup step as soon as file access is granted. */
@@ -372,10 +405,44 @@ public class ParsWowActivity extends AppCompatActivity {
             return false;
         }
         if (storagePermissionPending) return true;
+
         storagePermissionPending = true;
-        ActivityCompat.requestPermissions(this,
-                new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE},
-                PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                Intent intent = new Intent(
+                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
+                );
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+                return true;
+            } catch (Exception appSpecificSettingsUnavailable) {
+                try {
+                    Intent intent = new Intent(
+                            Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION
+                    );
+                    startActivity(intent);
+                    return true;
+                } catch (Exception settingsUnavailable) {
+                    storagePermissionPending = false;
+                    Toast.makeText(
+                            this,
+                            R.string.parswow_permission_required,
+                            Toast.LENGTH_LONG
+                    ).show();
+                    return false;
+                }
+            }
+        }
+
+        ActivityCompat.requestPermissions(
+                this,
+                new String[]{
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                        Manifest.permission.READ_EXTERNAL_STORAGE
+                },
+                PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE
+        );
         return true;
     }
 
