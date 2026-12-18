@@ -3,6 +3,7 @@ package com.parswow.mobile;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.util.Log;
 
 import com.parswow.XServerDisplayActivity;
 import com.parswow.container.Container;
@@ -21,15 +22,26 @@ public final class ParsWowSessionLauncher {
     }
 
     public static boolean launch(Context context, Container container, File shortcutFile) {
-        if (container == null || WowImportService.isRunning()) return false;
+        if (container == null) {
+            ParsWowDiagnostics.record(context, "XServer launch rejected: container is null");
+            return false;
+        }
+        if (WowImportService.isRunning()) {
+            ParsWowDiagnostics.record(context, "XServer launch rejected: WoW import is running");
+            return false;
+        }
         // Found on the Pixel 8a: leftovers from earlier sessions pile up as
         // phantom processes and crashed Android 17's system_server.
         if (noSession()) ProcessScanner.reapLeftoverProcesses();
         try {
+            ParsWowDiagnostics.record(context, "Requesting XServerDisplayActivity; container=" + container.id
+                    + "; shortcut=" + (shortcutFile != null));
             context.startActivity(buildIntent(context, container, shortcutFile));
             return true;
         }
         catch (Exception e) {
+            ParsWowDiagnostics.record(context, "XServerDisplayActivity start failed", e);
+            Log.e("ParsWowSession", "XServerDisplayActivity start failed", e);
             return false;
         }
     }
