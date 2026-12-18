@@ -209,12 +209,18 @@ import java.util.concurrent.Executors;
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ParsWowDiagnostics.install(getApplicationContext());
+        ParsWowDiagnostics.record(this, "XServerDisplayActivity onCreate; container_id="
+                + getIntent().getIntExtra("container_id", 0)
+                + "; shortcut=" + getIntent().getStringExtra("shortcut_path"));
         if (!SessionLaunchExtras.canStartSession(this)) {
+            ParsWowDiagnostics.record(this, "XServerDisplayActivity rejected start because import is running");
             shutdownCompleted = true;
             finish();
             return;
         }
         activeInstance = new WeakReference<>(this);
+        ParsWowDiagnostics.record(this, "XServerDisplayActivity accepted start; active instance set");
         AppUtils.hideSystemUI(this);
         AppUtils.keepScreenOn(this);
         // Touch controls are in constant use. A touch boost would hold the panel at
@@ -223,6 +229,7 @@ import java.util.concurrent.Executors;
             getWindow().setFrameRateBoostOnTouchEnabled(false);
         }
         setContentView(R.layout.xserver_display_activity);
+        ParsWowDiagnostics.record(this, "XServerDisplayActivity layout inflated");
 
         final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
@@ -251,7 +258,17 @@ import java.util.concurrent.Executors;
         String screenSize = Container.DEFAULT_SCREEN_SIZE;
         if (!isGenerateWineprefix()) {
             containerManager = new ContainerManager(this);
-            container = containerManager.getContainerById(getIntent().getIntExtra("container_id", 0));
+            int requestedContainerId = getIntent().getIntExtra("container_id", 0);
+            container = containerManager.getContainerById(requestedContainerId);
+            if (container == null) {
+                ParsWowDiagnostics.record(this, "XServerDisplayActivity could not resolve container id=" + requestedContainerId);
+                Log.e("XServerDisplay", "Container not found: " + requestedContainerId);
+                shutdownCompleted = true;
+                finish();
+                return;
+            }
+            ParsWowDiagnostics.record(this, "XServerDisplayActivity resolved container id=" + container.id
+                    + "; wineVersion=" + container.getWineVersion());
             containerManager.activateContainer(container);
 
             boolean wineprefixNeedsUpdate = container.getExtra("wineprefixNeedsUpdate").equals("t");
@@ -287,7 +304,12 @@ import java.util.concurrent.Executors;
             if (wineInfo != WineInfo.MAIN_WINE_VERSION) imageFs.setWinePath(wineInfo.path);
 
             String shortcutPath = getIntent().getStringExtra("shortcut_path");
-            if (shortcutPath != null && !shortcutPath.isEmpty()) shortcut = new Shortcut(container, new File(shortcutPath));
+            if (shortcutPath != null && !shortcutPath.isEmpty()) {
+                File shortcutFile = new File(shortcutPath);
+                ParsWowDiagnostics.record(this, "Resolving launch shortcut; exists=" + shortcutFile.isFile()
+                        + "; bytes=" + (shortcutFile.isFile() ? shortcutFile.length() : -1));
+                shortcut = new Shortcut(container, shortcutFile);
+            }
 
             graphicsDriver = container.getGraphicsDriver();
             graphicsDriverConfig = container.getGraphicsDriverConfig();
@@ -385,13 +407,36 @@ import java.util.concurrent.Executors;
         keepRunningInBackground = SessionLaunchExtras.keepRunningInBackground(this);
         if (keepRunningInBackground) SessionKeepAliveService.start(this);
 
+        ParsWowDiagnostics.record(this, "XServer UI prepared; scheduling Wine bootstrap thread");
         Executors.newSingleThreadExecutor().execute(() -> {
-            if (!isGenerateWineprefix()) {
-                setupWineSystemFiles();
-                extractGraphicsDriverFiles();
-                changeWineAudioDriver();
+            try {
+                if (!isGenerateWineprefix()) {
+                    ParsWowDiagnostics.record(this, "Session bootstrap: setupWineSystemFiles started");
+                    setupWineSystemFiles();
+                    ParsWowDiagnostics.record(this, "Session bootstrap: setupWineSystemFiles completed");
+                    ParsWowDiagnostics.record(this, "Session bootstrap: extractGraphicsDriverFiles started");
+                    extractGraphicsDriverFiles();
+                    ParsWowDiagnostics.record(this, "Session bootstrap: extractGraphicsDriverFiles completed");
+                    ParsWowDiagnostics.record(this, "Session bootstrap: changeWineAudioDriver started");
+                    changeWineAudioDriver();
+                    ParsWowDiagnostics.record(this, "Session bootstrap: changeWineAudioDriver completed");
+                }
+                ParsWowDiagnostics.record(this, "Session bootstrap: setupXEnvironment started");
+                setupXEnvironment();
+                ParsWowDiagnostics.record(this, "Session bootstrap: setupXEnvironment returned");
             }
-            setupXEnvironment();
+            catch (Throwable error) {
+                ParsWowDiagnostics.record(this, "XServer session bootstrap failed", error);
+                Log.e("XServerDisplay", "Session bootstrap failed", error);
+                runOnUiThread(() -> {
+                    android.widget.Toast.makeText(this,
+                            "راه‌اندازی محیط Wine ناموفق بود. گزارش خطا را از صفحه Play ذخیره کنید.",
+                            android.widget.Toast.LENGTH_LONG).show();
+                    externalShutdownRequested = true;
+                    shutdownRuntimeOnce();
+                    finish();
+                });
+            }
         });
     }
 
@@ -527,6 +572,7 @@ import java.util.concurrent.Executors;
 
     @Override
     protected void onDestroy() {
+        ParsWowDiagnostics.record(this, "XServerDisplayActivity onDestroy; shutdownCompleted=" + shutdownCompleted);
         if (guestBrowser != null) {
             guestBrowser.destroy();
             guestBrowser = null;
