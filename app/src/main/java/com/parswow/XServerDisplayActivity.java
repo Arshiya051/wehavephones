@@ -886,6 +886,9 @@ import java.util.concurrent.Executors;
     }
 
     private void setupXEnvironment() {
+        ParsWowDiagnostics.record(this, "setupXEnvironment entered; wine=" + (wineInfo != null ? wineInfo.identifier() : "null")
+                + "; arm64ec=" + (wineInfo != null && wineInfo.isArm64EC())
+                + "; imageFsValid=" + (imageFs != null && imageFs.isValid()));
         envVars.put("LC_ALL", "en_US.UTF-8");
         envVars.put("WINEPREFIX", imageFs.getRootDir().getPath() + ImageFs.WINEPREFIX);
 
@@ -954,6 +957,8 @@ import java.util.concurrent.Executors;
             String guestExecutable = wineInfo.getExecutable(this, wow64Mode)+ explorerExe +" /desktop=shell,"+xServer.screenInfo+" "+getWineStartCommand();
             guestProgramLauncherComponent.setWoW64Mode(wow64Mode);
             guestProgramLauncherComponent.setGuestExecutable(guestExecutable);
+            ParsWowDiagnostics.record(this, "Guest desktop command prepared; arm64ec="
+                    + (wineInfo != null && wineInfo.isArm64EC()) + "; wow64Mode=" + wow64Mode);
 
             envVars.putAll(container.getEnvVars());
             if (shortcut != null) envVars.putAll(shortcut.getExtra("envVars"));
@@ -973,6 +978,7 @@ import java.util.concurrent.Executors;
             guestProgramLauncherComponent.setFEXCorePreset(shortcut != null ? shortcut.getExtra("fexcorePreset", container.getFEXCorePreset()) : container.getFEXCorePreset());
         }
 
+        ParsWowDiagnostics.record(this, "Creating XEnvironment components");
         environment = new XEnvironment(this, imageFs);
         environment.addComponent(new SysVSharedMemoryComponent(xServer, UnixSocketConfig.createSocket(rootPath, UnixSocketConfig.SYSVSHM_SERVER_PATH)));
         ensureLegacyTmpLink(rootPath, UnixSocketConfig.SYSVSHM_SERVER_PATH);
@@ -1010,6 +1016,7 @@ import java.util.concurrent.Executors;
         guestProgramLauncherComponent.setEnvVars(envVars);
         guestProgramLauncherComponent.setTerminationCallback((status) -> exit());
         environment.addComponent(guestProgramLauncherComponent);
+        ParsWowDiagnostics.record(this, "GuestProgramLauncherComponent attached to environment");
 
         if (isGenerateWineprefix()) generateWineprefix();
 
@@ -1047,16 +1054,27 @@ import java.util.concurrent.Executors;
         if (new File(imageFs.getLibDir(), "libfakeinput.so").isFile()) {
             winHandler.setFakeGamepad(FakeGamepadWriter.create(new File(imageFs.getRootDir(), "dev/input")));
         }
+        ParsWowDiagnostics.record(this, "Starting host WinHandler UDP server");
         winHandler.start();
+        ParsWowDiagnostics.record(this, "Host WinHandler start() returned; ready=" + winHandler.isReady());
         String companionProgram = SessionLaunchExtras.companionProgram(this);
         if (companionProgram != null) winHandler.exec(companionProgram);
         if (wineRequestHandler == null) wineRequestHandler = new WineRequestHandler(this);
         wineRequestHandler.start();
+        ParsWowDiagnostics.record(this, "Queueing winhandler-lite startup request");
         queueWinHandlerLiteStart();
+        ParsWowDiagnostics.record(this, "Starting XEnvironment components; count=" + (environment != null ? environmentCount() : -1));
         environment.startEnvironmentComponents();
+        ParsWowDiagnostics.record(this, "XEnvironment components start returned; winHandlerReady=" + winHandler.isReady());
         envVars.clear();
         dxwrapperConfig = null;
         audioDriverConfig = null;
+    }
+
+    private int environmentCount() {
+        int count = 0;
+        if (environment != null) for (com.parswow.xenvironment.EnvironmentComponent ignored : environment) count++;
+        return count;
     }
 
     private void ensureLegacyTmpLink(String rootPath, String socketPath) {
