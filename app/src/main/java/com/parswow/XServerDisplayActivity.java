@@ -1,5 +1,7 @@
 package com.parswow;
 
+import com.parswow.mobile.ParsWowDiagnostics;
+
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
