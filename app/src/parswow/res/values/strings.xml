@@ -720,7 +720,4 @@ World of Warcraft, Warcraft, Battle.net and Blizzard Entertainment are trademark
     <string name="payload_offline">اینترنت متصل نیست. اتصال را بررسی کنید و «تلاش دوباره» را بزنید.</string>
     <string name="payload_failed">دانلود کامل نشد. دوباره تلاش کنید؛ دانلود از همان‌جا ادامه می‌یابد.</string>
     <string name="payload_bad_signature">فایل‌های دریافتی معتبر نیستند. برنامه را از ادمین سرور دوباره دریافت کنید.</string>
-    <string name="parswow_diag_export">ذخیره گزارش خطا برای پشتیبانی</string>
-    <string name="parswow_diag_exported">گزارش خطا با موفقیت ذخیره شد. لطفاً فایل را برای پشتیبانی ارسال کنید.</string>
-    <string name="parswow_diag_export_failed">ذخیره گزارش انجام نشد. دوباره تلاش کنید.</string>
 </resources>
