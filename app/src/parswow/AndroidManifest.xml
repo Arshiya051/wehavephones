@@ -3,8 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     package="com.parswow">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- Required for the Android Settings screen to enable Manage All Files Access. -->
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <application>
         <activity android:name="com.parswow.mobile.updates.AppUpdateInstallActivity"
             android:theme="@style/ParsWowTheme"
