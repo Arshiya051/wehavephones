@@ -4,7 +4,6 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.Settings;
@@ -16,7 +15,6 @@ import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.OutputStream;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -41,7 +39,6 @@ public class ParsWowActivity extends AppCompatActivity {
     private static final String TAG = "ParsWow";
     /** Wine services become zombie leaders a few seconds after a session ends. */
     private static final long LEFTOVER_REAP_DELAY_MS = 10_000L;
-    private static final int REQUEST_EXPORT_DIAGNOSTICS = 1207;
 
     public interface StageUpdater {
         void onStageUpdate(String message, boolean error);
@@ -255,45 +252,6 @@ public class ParsWowActivity extends AppCompatActivity {
     }
 
     public void checkForAppUpdates() { appUpdateUi.checkManually(); }
-
-    /** Lets the player save a diagnostic text file without connecting the phone to a PC. */
-    public void exportDiagnostics() {
-        ParsWowDiagnostics.record(this, "Player requested diagnostic report export");
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/plain");
-        intent.putExtra(Intent.EXTRA_TITLE, "ParsWoW-Diagnostics.txt");
-        try {
-            startActivityForResult(intent, REQUEST_EXPORT_DIAGNOSTICS);
-        }
-        catch (Exception error) {
-            ParsWowDiagnostics.record(this, "Could not open document picker for diagnostic report", error);
-            Toast.makeText(this, R.string.parswow_diag_export_failed, Toast.LENGTH_LONG).show();
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_EXPORT_DIAGNOSTICS || resultCode != RESULT_OK || data == null) return;
-        Uri uri = data.getData();
-        if (uri == null) {
-            Toast.makeText(this, R.string.parswow_diag_export_failed, Toast.LENGTH_LONG).show();
-            return;
-        }
-        try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
-            if (output == null) throw new java.io.IOException("Could not open selected report file");
-            String report = ParsWowDiagnostics.createReport(this);
-            output.write(report.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            output.flush();
-            ParsWowDiagnostics.record(this, "Diagnostic report exported successfully");
-            Toast.makeText(this, R.string.parswow_diag_exported, Toast.LENGTH_LONG).show();
-        }
-        catch (Exception error) {
-            ParsWowDiagnostics.record(this, "Could not write diagnostic report", error);
-            Toast.makeText(this, R.string.parswow_diag_export_failed, Toast.LENGTH_LONG).show();
-        }
-    }
 
     /** Landscape navigation rail; each entry replaces the screen on top of Play, so Back returns to Play. */
     private void setUpRail() {
